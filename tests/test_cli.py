@@ -4,7 +4,7 @@ import json
 
 from codehealth.cli import main
 
-from .conftest import FIXTURES
+from .conftest import FIXTURES, git
 
 
 def test_review_text(capsys):
@@ -41,3 +41,19 @@ def test_file_level_findings_have_null_lines(tmp_path, capsys):
     assert main(["review", str(target)]) == 0
     line = next(x for x in capsys.readouterr().out.splitlines() if "Overall Code Complexity" in x)
     assert "[lines" not in line
+
+
+def test_delta_include_untracked_exit_codes(tmp_path, monkeypatch, capsys):
+    git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "a.py").write_text("def f(a):\n    return a\n")
+    git(tmp_path, "add", "a.py")
+    git(tmp_path, "commit", "-q", "-m", "init")
+    (tmp_path / "new.py").write_text(
+        "def g(a):\n    if a:\n        for x in a:\n            while x:\n"
+        "                if x > 1:\n                    x -= 1\n    return a\n"
+    )
+    monkeypatch.chdir(tmp_path)
+    assert main(["delta"]) == 0
+    capsys.readouterr()
+    assert main(["delta", "--include-untracked"]) == 1
+    assert json.loads(capsys.readouterr().out)["files"][0]["path"] == "new.py"

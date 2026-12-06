@@ -1,0 +1,40 @@
+{
+  "description": "CodeHealth: review each edited source file, and block git commit/push and the end of a turn when changed code got worse.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CODEHEALTH_HOOK_SOURCE=plugin uv run --directory \"${CLAUDE_PLUGIN_ROOT}\" --locked --quiet codehealth hook",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CODEHEALTH_HOOK_SOURCE=plugin uv run --directory \"${CLAUDE_PLUGIN_ROOT}\" --locked --quiet codehealth hook",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "CODEHEALTH_HOOK_SOURCE=plugin uv run --directory \"${CLAUDE_PLUGIN_ROOT}\" --locked --quiet codehealth hook",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}

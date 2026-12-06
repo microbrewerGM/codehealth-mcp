@@ -1,10 +1,12 @@
 """Read-only git plumbing for untrusted repositories.
 
 Only object-database and index reads are used (ls-tree, ls-files -s,
-cat-file, diff-tree between two trees, merge-base). Nothing here asks git
-to read or refresh the working tree, so repository-local clean/smudge
-filters, fsmonitor hooks, textconv drivers and external diff tools never
-run. Working-tree changes are detected by hashing file bytes in Python in
+cat-file, diff-tree between two trees, merge-base), plus one optional
+directory listing (``ls-files --others --exclude-standard``) that names
+untracked files without reading their contents. Nothing here asks git to
+read file contents or refresh the working tree, so repository-local
+clean/smudge filters, fsmonitor hooks, textconv drivers and external diff
+tools never run. Working-tree changes are detected by hashing file bytes in Python in
 git's blob format. Every path list is NUL-separated (``-z``).
 """
 
@@ -144,6 +146,20 @@ def index_entries(repo: Path) -> dict[str, str]:
         if stage == "0" and mode not in (SYMLINK_MODE, GITLINK_MODE):
             entries[path] = oid
     return entries
+
+
+# Untracked files under these directories are never listed, even when .gitignore misses them.
+VENDOR_DIRS = frozenset({"node_modules", ".venv", "venv", "__pycache__", ".tox", "dist", "build", "vendor"})
+
+
+def untracked_files(repo: Path) -> list[str]:
+    """Untracked, non-ignored paths (names only; git does not read their contents).
+
+    Honors .gitignore, .git/info/exclude and core.excludesFile, and drops
+    paths inside common vendor and build directories.
+    """
+    raw = run(repo, "ls-files", "--others", "--exclude-standard", "-z")
+    return [p for p in _records(raw) if not VENDOR_DIRS & set(Path(p).parts[:-1])]
 
 
 def tree_changes(repo: Path, old_rev: str, new_rev: str) -> list[Change]:

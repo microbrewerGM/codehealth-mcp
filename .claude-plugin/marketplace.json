@@ -1,0 +1,14 @@
+{
+  "name": "codehealth",
+  "owner": {
+    "name": "microbrewerGM",
+    "url": "https://github.com/microbrewerGM"
+  },
+  "plugins": [
+    {
+      "name": "codehealth",
+      "source": "./",
+      "description": "Maintainability scores, code smell reviews and a quality gate for Claude Code."
+    }
+  ]
+}

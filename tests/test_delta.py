@@ -72,6 +72,37 @@ def test_pre_commit_on_repo_without_commits(repo):
     assert result["files"][0].get("old_score") is None
 
 
+def test_untracked_files_are_skipped_by_default(repo):
+    commit_file(repo, "a.py", CLEAN)
+    (repo / "new.py").write_text(NESTED)
+    assert delta.pre_commit_safeguard(repo)["quality_gate"] == "passed"
+
+
+def test_include_untracked_checks_new_files(repo):
+    commit_file(repo, "a.py", CLEAN)
+    (repo / "new.py").write_text(NESTED)
+    result = delta.pre_commit_safeguard(repo, include_untracked=True)
+    assert result["quality_gate"] == "failed"
+    assert [(f["path"], f["verdict"]) for f in result["files"]] == [("new.py", "degraded")]
+
+
+def test_include_untracked_respects_gitignore_and_vendor_dirs(repo):
+    commit_file(repo, ".gitignore", "ignored/\n")
+    for rel in ("ignored/x.py", "node_modules/pkg/y.js", ".venv/lib/z.py"):
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(NESTED)
+    (repo / "notes.txt").write_text("unsupported files are skipped")
+    result = delta.pre_commit_safeguard(repo, include_untracked=True)
+    assert result["quality_gate"] == "passed" and result["files"] == []
+
+
+def test_include_untracked_without_commits(repo):
+    (repo / "a.py").write_text(CLEAN)
+    result = delta.pre_commit_safeguard(repo, include_untracked=True)
+    assert result["quality_gate"] == "passed"
+    assert [f["path"] for f in result["files"]] == ["a.py"]
+
+
 def test_analyze_change_set_uses_merge_base(repo):
     commit_file(repo, "a.py", NESTED)
     commit_file(repo, "b.py", CLEAN)

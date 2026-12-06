@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "codehealth-mcp",
   "display_name": "CodeHealth",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Code Health 1-10 maintainability scores and code smell reviews for ~30 languages, with pre-commit and pull request quality gates.",
   "long_description": "Scores source files 1-10 (Healthy >= 9, Warning >= 4, Alert < 4) and lists code smells such as Complex Method, Bumpy Road Ahead, Deep Nested Complexity and Code Duplication. Uses lizard and tree-sitter; PMD (optional, needs Java) adds copy-paste detection and Java God Class checks. All paths passed to the tools must be absolute.",
   "author": {
@@ -32,7 +32,7 @@
   "tools": [
     {"name": "code_health_score", "description": "Score one source file 1-10."},
     {"name": "code_health_review", "description": "Score one file and list its code smells with fix hints."},
-    {"name": "pre_commit_code_health_safeguard", "description": "Quality gate for staged and modified files against HEAD."},
+    {"name": "pre_commit_code_health_safeguard", "description": "Quality gate for staged, modified and new untracked files against HEAD."},
     {"name": "analyze_change_set", "description": "Quality gate for a branch against its merge base."},
     {"name": "rules_config_validate", "description": "Validate the repository rules file."},
     {"name": "rules_config_list_thresholds", "description": "List thresholds and their defaults."},

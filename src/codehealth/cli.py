@@ -1,4 +1,4 @@
-"""Command line: ``codehealth score|review|delta|serve|install-pmd``."""
+"""Command line: ``codehealth score|review|delta|hook|serve|install-pmd``."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ def cmd_delta(args: argparse.Namespace) -> int:
     elif args.base:
         result = delta.analyze_change_set(delta.repo_root(Path.cwd()), args.base)
     else:
-        result = delta.pre_commit_safeguard(delta.repo_root(Path.cwd()))
+        result = delta.pre_commit_safeguard(delta.repo_root(Path.cwd()), include_untracked=args.include_untracked)
     print(json.dumps(result, indent=2))
     return 0 if result["quality_gate"] == "passed" else 1
 
@@ -103,6 +103,9 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("files", nargs="*")
     d.add_argument("--ref", default="HEAD", help="ref for explicit files")
     d.add_argument("--base", help="compare HEAD with merge-base of this ref")
+    d.add_argument("--include-untracked", action="store_true",
+                   help="also check new files that are not staged yet (ignored files are skipped)")
+    sub.add_parser("hook", help="handle one Claude Code hook event (JSON on stdin); exit 2 blocks")
     sub.add_parser("serve", help="run the MCP server on stdio (same as codehealth-mcp)")
     i = sub.add_parser("install-pmd", help="download the pinned PMD release (optional; needs Java to run)")
     i.add_argument("--dir", help="install directory (default: $CODEHEALTH_PMD_HOME or the user data directory)")
@@ -116,6 +119,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_serve(args)
         if args.command == "delta":
             return cmd_delta(args)
+        if args.command == "hook":
+            from .hook import main as hook_main
+
+            return hook_main()
         if args.command == "install-pmd":
             return cmd_install_pmd(args)
         return cmd_score_or_review(args, with_findings=args.command == "review")

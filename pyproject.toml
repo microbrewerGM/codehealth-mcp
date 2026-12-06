@@ -1,6 +1,6 @@
 [project]
 name = "codehealth-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Maintainability scoring (Code Health 1-10) and code smell review for ~30 languages, as an MCP server and CLI for AI coding agents"
 readme = "README.md"
 license = "MIT"

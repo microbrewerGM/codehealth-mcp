@@ -286,11 +286,18 @@ def _pending_texts(changes: list[_Pending]) -> dict[str, str | None]:
     return {path: _text(data) for path, data in _readable({p.path: p.new_bytes for p in changes}).items()}
 
 
-def pre_commit_safeguard(repo: Path) -> dict:
-    """Staged and modified tracked files vs HEAD; untracked files are not included."""
+def pre_commit_safeguard(repo: Path, include_untracked: bool = False) -> dict:
+    """Staged and modified tracked files vs HEAD.
+
+    With ``include_untracked``, new files that are not yet staged (and not
+    ignored) are checked too, as added files. Agent gates should set it: a
+    ``git add -A && git commit`` would otherwise commit new files unchecked.
+    """
     head = gitrepo.tree_entries(repo, "HEAD") if gitrepo.has_head(repo) else {}
     base_rules = rules_at(repo, head, "HEAD")
     paths = set(head) | set(gitrepo.index_entries(repo))
+    if include_untracked:
+        paths |= set(gitrepo.untracked_files(repo))
     changes = _worktree_changes(repo, head, paths)
     deltas = _compare_guarded([_guarded(p.path, lambda p=p: _pending_change(repo, p, base_rules)) for p in changes])
     summary = summarize(deltas)

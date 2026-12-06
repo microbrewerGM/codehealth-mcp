@@ -31,6 +31,14 @@ claude mcp add --transport stdio --scope user codehealth -- \
   uvx --from git+https://github.com/microbrewerGM/codehealth-mcp codehealth-mcp
 ```
 
+Or install the **Claude Code plugin**, which adds the MCP tools plus hooks that
+enforce the gate (see [Claude Code plugin](#claude-code-plugin)):
+
+```sh
+claude plugin marketplace add microbrewerGM/codehealth-mcp#v0.2.0
+claude plugin install codehealth@codehealth
+```
+
 Every other client (Claude Desktop config and MCP Bundle, Codex CLI, Cursor,
 VS Code, Kiro IDE and CLI) is covered in [docs/harnesses.md](docs/harnesses.md),
 with ready-to-copy files in [examples/](examples).
@@ -45,7 +53,7 @@ pre-commit safeguard before every commit.
 |---|---|
 | `code_health_score` | file -> score, category, analyzers |
 | `code_health_review` | file -> score and findings (smell, function, lines, value, threshold, severity, hint) |
-| `pre_commit_code_health_safeguard` | repository -> staged and modified files vs HEAD, quality gate |
+| `pre_commit_code_health_safeguard` | repository -> staged, modified and new untracked files vs HEAD, quality gate |
 | `analyze_change_set` | repository + base ref -> per-file verdict on the branch, quality gate |
 | `rules_config_validate` | check `.codehealth/rules.json` |
 | `rules_config_list_thresholds` | thresholds and defaults per language |
@@ -98,10 +106,48 @@ right before a function skips function-level smells for that function.
 codehealth review path/to/file.py     # score + findings
 codehealth score src/                 # scores for a tree
 codehealth delta                      # uncommitted changes vs HEAD (exit 1 when the gate fails)
+codehealth delta --include-untracked  # ...plus new files that are not staged yet
 codehealth delta --base main          # branch vs merge base
+codehealth hook                       # handle one Claude Code hook event (JSON on stdin; exit 2 blocks)
 codehealth serve                      # MCP server on stdio (same as codehealth-mcp)
 codehealth install-pmd [--dir DIR]    # optional PMD install
 ```
+
+## Claude Code plugin
+
+This repository is also a Claude Code plugin marketplace. The `codehealth`
+plugin bundles:
+
+- the MCP server (run from the plugin's own checkout with `uv run --locked`,
+  so the tools and the hooks are always the same version);
+- hooks (`codehealth hook`) that
+  - review every source file Claude edits and hand the review back to Claude
+    (advisory),
+  - block `git commit` / `git push` and the end of Claude's turn while changed
+    or new files are worse than `HEAD` (untracked files included, so
+    `git add -A && git commit` cannot skip new code);
+- the `/codehealth:setup-repo` skill: baseline commit, agent instructions,
+  optional rules, starting scores.
+
+Folders that are neither git repositories nor projects with a manifest
+(`pyproject.toml`, `package.json`, `go.mod`, ...) are never touched. Folders
+with a manifest but no git repository get edit reviews but no gate, because
+the gate needs `HEAD` to compare against.
+
+```sh
+claude plugin marketplace add microbrewerGM/codehealth-mcp#v0.2.0   # pin a tag
+claude plugin install codehealth@codehealth
+```
+
+Requires `uv` on `PATH`. The first hook or tool call creates the plugin's
+virtual environment, which takes a few seconds.
+
+**Mandatory for every session on a machine.** Plugin hooks can be disabled by
+the user. To make the gate non-optional, install a root-owned copy through
+managed settings that runs `codehealth hook` (for example
+`/Library/Application Support/ClaudeCode/hooks/codehealth-gate.sh` on macOS or
+`/etc/claude-code/hooks/codehealth-gate.sh` on Linux). When that file exists,
+the plugin's hooks stand down so the gate runs once.
 
 ## Development
 

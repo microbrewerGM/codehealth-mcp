@@ -101,11 +101,12 @@ def code_health_review(file_path: str) -> Result:
 
 @server.tool()
 @_tool_errors
-def pre_commit_code_health_safeguard(repository_path: str) -> Result:
-    """Check staged and modified files against HEAD before committing.
+def pre_commit_code_health_safeguard(repository_path: str, include_untracked: bool = True) -> Result:
+    """Check staged, modified and (by default) new untracked files against HEAD before committing.
 
     When to use: before every commit made by an agent.
-    Limitations: tracked files only (untracked files are skipped); compares
+    Limitations: files matched by .gitignore and common vendor directories are
+    skipped; set include_untracked=false to check tracked files only. Compares
     the working tree with HEAD using HEAD's root rules file for both sides.
     Returns: {quality_gate: passed|failed, counts, rules_changed?,
     files:[{path, verdict (improved|degraded|stable|removed|unknown),
@@ -113,7 +114,7 @@ def pre_commit_code_health_safeguard(repository_path: str) -> Result:
     cross_file_duplication?: CPD copies and renamed clones between changed files (informational),
     analyzers?}.
     """
-    return _json(delta.pre_commit_safeguard(_repo(repository_path)))
+    return _json(delta.pre_commit_safeguard(_repo(repository_path), include_untracked=include_untracked))
 
 
 @server.tool()

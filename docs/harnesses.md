@@ -31,6 +31,16 @@ Example files: [`examples/`](../examples).
 
 Docs: https://code.claude.com/docs/en/mcp
 
+Recommended: the plugin, which adds the MCP server and the quality-gate hooks
+(see the README's "Claude Code plugin" section):
+
+```sh
+claude plugin marketplace add microbrewerGM/codehealth-mcp#v0.2.0
+claude plugin install codehealth@codehealth
+```
+
+MCP server only:
+
 ```sh
 # just you, every project
 claude mcp add --transport stdio --scope user codehealth -- \

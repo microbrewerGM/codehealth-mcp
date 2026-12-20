@@ -8,11 +8,14 @@ puts it (see :mod:`codehealth.pmd_install`).
 caller degrades: PMD-backed smells are reported as unavailable, never as
 errors.
 
-PMD runs as a subprocess with an argument list (no shell), a timeout and
-``--no-progress``; it only ever reads copies of the analysed content that we
-write into a private scratch directory under the cache directory, so it never
-follows paths or symlinks inside the analysed repository. Reports are parsed
-with ``defusedxml`` (CPD XML) and ``json`` (PMD JSON).
+PMD runs as a subprocess with an argument list (no shell), a timeout that
+kills its whole process group, and ``--no-progress``; the Java it would use is
+first checked with a bounded ``java -version``, so a Java that hangs (the macOS
+``/usr/bin/java`` stub with no JDK installed) counts as missing. PMD only
+ever reads copies of the analysed content that we write into a private
+scratch directory under the cache directory, so it never follows paths or
+symlinks inside the analysed repository. Reports are parsed with
+``defusedxml`` (CPD XML) and ``json`` (PMD JSON).
 """
 
 from __future__ import annotations
@@ -30,7 +33,9 @@ from pathlib import Path
 
 from defusedxml import DefusedXmlException, ElementTree
 
+from .java_runtime import find_java as _java
 from .pmd_install import default_install_dir
+from .procgroup import run_group
 
 DEFAULT_TIMEOUT = 120.0
 
@@ -124,13 +129,6 @@ def _version_of(home: Path) -> str:
     return home.name.removeprefix("pmd-bin-")
 
 
-def _java() -> str | None:
-    java_home = os.environ.get("JAVA_HOME")
-    if java_home and (Path(java_home) / "bin" / "java").is_file():
-        return str(Path(java_home) / "bin" / "java")
-    return shutil.which("java")
-
-
 def locate() -> tuple[PmdInstall | None, str | None]:
     """Return the PMD installation, or None and the reason it is unavailable."""
     if os.environ.get("CODEHEALTH_NO_PMD", "").strip() not in ("", "0"):
@@ -216,15 +214,7 @@ def _run(install: PmdInstall, args: list[str], files: int = 1) -> str:
     env = dict(os.environ)
     env.setdefault("JAVA_HOME", str(Path(install.java).resolve().parent.parent))
     try:
-        proc = subprocess.run(
-            [str(install.executable), *args],
-            capture_output=True,
-            text=True,
-            timeout=_timeout(files),
-            stdin=subprocess.DEVNULL,
-            env=env,
-            check=False,
-        )
+        proc = run_group([str(install.executable), *args], _timeout(files), env)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise PmdError(f"PMD did not run: {type(exc).__name__}") from exc
     if proc.returncode not in (0, 4, 5):  # 4: violations found, 5: recoverable errors
